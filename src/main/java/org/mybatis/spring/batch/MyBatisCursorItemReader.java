@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2022 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,10 @@ import org.springframework.batch.item.support.AbstractItemCountingItemStreamItem
 import org.springframework.beans.factory.InitializingBean;
 
 /**
+ * MyBatis游标方式的ItemReader实现，用于流式读取大量数据
+ * <p>
+ * 通过MyBatis的Cursor特性，可以避免一次性将所有数据加载到内存中， 适用于处理大量数据的批处理场景
+ *
  * @author Guillaume Darmont / guillaume@dropinocean.com
  */
 public class MyBatisCursorItemReader<T> extends AbstractItemCountingItemStreamItemReader<T>
@@ -52,6 +56,14 @@ public class MyBatisCursorItemReader<T> extends AbstractItemCountingItemStreamIt
     setName(getShortName(MyBatisCursorItemReader.class));
   }
 
+  /**
+   * 读取下一个数据项
+   *
+   * @return 下一个数据项，如果没有更多数据则返回null
+   *
+   * @throws Exception
+   *           读取过程中可能抛出的异常
+   */
   @Override
   protected T doRead() throws Exception {
     T next = null;
@@ -61,6 +73,12 @@ public class MyBatisCursorItemReader<T> extends AbstractItemCountingItemStreamIt
     return next;
   }
 
+  /**
+   * 打开游标，初始化数据读取过程
+   *
+   * @throws Exception
+   *           初始化过程中可能抛出的异常
+   */
   @Override
   protected void doOpen() throws Exception {
     Map<String, Object> parameters = new HashMap<>();
@@ -75,6 +93,12 @@ public class MyBatisCursorItemReader<T> extends AbstractItemCountingItemStreamIt
     cursorIterator = cursor.iterator();
   }
 
+  /**
+   * 关闭游标，释放相关资源
+   *
+   * @throws Exception
+   *           关闭过程中可能抛出的异常
+   */
   @Override
   protected void doClose() throws Exception {
     if (cursor != null) {

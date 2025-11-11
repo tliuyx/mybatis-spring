@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -368,16 +368,35 @@ public class MapperScannerConfigurer
     this.defaultScope = defaultScope;
   }
 
+  /**
+   * 在所有属性设置完成后执行的初始化方法
+   *
+   * @throws Exception
+   *           初始化过程中可能发生的异常
+   */
   @Override
   public void afterPropertiesSet() throws Exception {
     notNull(this.basePackage, "Property 'basePackage' is required");
   }
 
+  /**
+   * BeanFactory后处理器，在BeanFactory初始化完成后执行
+   *
+   * @param beanFactory
+   *          可配置的Bean工厂
+   */
   @Override
   public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) {
     // left intentionally blank
   }
 
+  /**
+   * Bean定义注册后处理器的核心方法，负责扫描Mapper接口并注册为Bean定义 该方法是MapperScannerConfigurer的关键实现，主要完成以下工作： 1. 处理属性占位符 2.
+   * 创建ClassPathMapperScanner扫描器 3. 设置扫描器的各种属性 4. 注册过滤器 5. 执行扫描操作
+   *
+   * @param registry
+   *          Bean定义注册器
+   */
   @Override
   public void postProcessBeanDefinitionRegistry(BeanDefinitionRegistry registry) {
     if (this.processPropertyPlaceHolders) {
@@ -411,7 +430,7 @@ public class MapperScannerConfigurer
    * BeanDefinitionRegistries are called early in application startup, before BeanFactoryPostProcessors. This means that
    * PropertyResourceConfigurers will not have been loaded and any property substitution of this class' properties will
    * fail. To avoid this, find any PropertyResourceConfigurers defined in the context and run them on this class' bean
-   * definition. Then update the values.
+   * definition. Then update the values. 处理属性占位符，确保在早期阶段也能正确解析配置属性
    */
   private void processPropertyPlaceHolders() {
     Map<String, PropertyResourceConfigurer> prcs = applicationContext.getBeansOfType(PropertyResourceConfigurer.class,
@@ -450,10 +469,25 @@ public class MapperScannerConfigurer
     this.defaultScope = Optional.ofNullable(this.defaultScope).map(getEnvironment()::resolvePlaceholders).orElse(null);
   }
 
+  /**
+   * 获取Spring环境对象
+   *
+   * @return 环境对象
+   */
   private Environment getEnvironment() {
     return this.applicationContext.getEnvironment();
   }
 
+  /**
+   * 从属性值中获取指定属性的值
+   *
+   * @param propertyName
+   *          属性名称
+   * @param values
+   *          属性值集合
+   *
+   * @return 属性值
+   */
   private String getPropertyValue(String propertyName, PropertyValues values) {
     var property = values.getPropertyValue(propertyName);
 
@@ -475,6 +509,16 @@ public class MapperScannerConfigurer
     return null;
   }
 
+  /**
+   * 获取类型过滤器相关的属性值
+   *
+   * @param propertyName
+   *          属性名称
+   * @param values
+   *          属性值集合
+   *
+   * @return 类型过滤器列表
+   */
   @SuppressWarnings("unchecked")
   private List<Map<String, String>> getPropertyValueForTypeFilter(String propertyName, PropertyValues values) {
     var property = values.getPropertyValue(propertyName);
@@ -485,6 +529,11 @@ public class MapperScannerConfigurer
     return (List<Map<String, String>>) value;
   }
 
+  /**
+   * 合并排除过滤器
+   *
+   * @return 合并后的类型过滤器列表
+   */
   private List<TypeFilter> mergeExcludeFilters() {
     List<TypeFilter> typeFilters = new ArrayList<>();
     if (this.rawExcludeFilters == null || this.rawExcludeFilters.isEmpty()) {
@@ -505,6 +554,21 @@ public class MapperScannerConfigurer
     return typeFilters;
   }
 
+  /**
+   * 根据过滤器类型和表达式创建类型过滤器
+   *
+   * @param filterType
+   *          过滤器类型
+   * @param expression
+   *          表达式
+   * @param classLoader
+   *          类加载器
+   *
+   * @return 类型过滤器
+   *
+   * @throws ClassNotFoundException
+   *           如果找不到指定的类
+   */
   @SuppressWarnings("unchecked")
   private TypeFilter createTypeFilter(String filterType, String expression, @Nullable ClassLoader classLoader)
       throws ClassNotFoundException {

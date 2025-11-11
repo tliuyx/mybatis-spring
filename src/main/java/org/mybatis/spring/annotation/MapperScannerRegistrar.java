@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -64,11 +64,25 @@ public class MapperScannerRegistrar implements ImportBeanDefinitionRegistrar, Re
   // Note: Do not move resourceLoader via cleanup
   private ResourceLoader resourceLoader;
 
+  /**
+   * 设置资源加载器
+   *
+   * @param resourceLoader
+   *          资源加载器
+   */
   @Override
   public void setResourceLoader(ResourceLoader resourceLoader) {
     this.resourceLoader = resourceLoader;
   }
 
+  /**
+   * 注册Bean定义的核心方法 该方法在处理@MapperScan注解时被调用，负责解析注解属性并注册MapperScannerConfigurer Bean定义
+   *
+   * @param importingClassMetadata
+   *          导入类的注解元数据
+   * @param registry
+   *          Bean定义注册器
+   */
   @Override
   public void registerBeanDefinitions(AnnotationMetadata importingClassMetadata, BeanDefinitionRegistry registry) {
     var mapperScanAttrs = AnnotationAttributes
@@ -79,6 +93,18 @@ public class MapperScannerRegistrar implements ImportBeanDefinitionRegistrar, Re
     }
   }
 
+  /**
+   * 注册Bean定义的具体实现 该方法负责构建MapperScannerConfigurer的Bean定义，并设置各种属性值
+   *
+   * @param annoMeta
+   *          注解元数据
+   * @param annoAttrs
+   *          注解属性
+   * @param registry
+   *          Bean定义注册器
+   * @param beanName
+   *          Bean名称
+   */
   void registerBeanDefinitions(AnnotationMetadata annoMeta, AnnotationAttributes annoAttrs,
       BeanDefinitionRegistry registry, String beanName) {
 
@@ -228,10 +254,28 @@ public class MapperScannerRegistrar implements ImportBeanDefinitionRegistrar, Re
     return typeFilters;
   }
 
+  /**
+   * 生成基础Bean名称
+   *
+   * @param importingClassMetadata
+   *          导入类的注解元数据
+   * @param index
+   *          索引
+   *
+   * @return Bean名称
+   */
   private static String generateBaseBeanName(AnnotationMetadata importingClassMetadata, int index) {
     return importingClassMetadata.getClassName() + "#" + MapperScannerRegistrar.class.getSimpleName() + "#" + index;
   }
 
+  /**
+   * 获取默认的基础包名
+   *
+   * @param importingClassMetadata
+   *          导入类的注解元数据
+   *
+   * @return 默认的基础包名
+   */
   private static String getDefaultBasePackage(AnnotationMetadata importingClassMetadata) {
     return ClassUtils.getPackageName(importingClassMetadata.getClassName());
   }
@@ -242,6 +286,14 @@ public class MapperScannerRegistrar implements ImportBeanDefinitionRegistrar, Re
    * @since 2.0.0
    */
   static class RepeatingRegistrar extends MapperScannerRegistrar {
+    /**
+     * 处理@MapperScans注解的注册方法
+     *
+     * @param importingClassMetadata
+     *          导入类的注解元数据
+     * @param registry
+     *          Bean定义注册器
+     */
     @Override
     public void registerBeanDefinitions(AnnotationMetadata importingClassMetadata, BeanDefinitionRegistry registry) {
       var mapperScansAttrs = AnnotationAttributes

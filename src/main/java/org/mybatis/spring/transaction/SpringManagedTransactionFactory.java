@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,16 +31,46 @@ import org.apache.ibatis.transaction.TransactionFactory;
  */
 public class SpringManagedTransactionFactory implements TransactionFactory {
 
+  /**
+   * 根据数据源创建SpringManagedTransaction实例
+   *
+   * @param dataSource
+   *          数据源
+   * @param level
+   *          事务隔离级别（在SpringManagedTransaction中未使用，由Spring事务管理器控制）
+   * @param autoCommit
+   *          自动提交标志（在SpringManagedTransaction中未使用，由Spring事务管理器控制）
+   *
+   * @return SpringManagedTransaction实例
+   */
+
   @Override
   public Transaction newTransaction(DataSource dataSource, TransactionIsolationLevel level, boolean autoCommit) {
     return new SpringManagedTransaction(dataSource);
   }
 
+  /**
+   * 不支持通过连接创建事务，Spring事务必须通过数据源创建
+   *
+   * @param conn
+   *          数据库连接
+   *
+   * @return 无返回值，总是抛出UnsupportedOperationException
+   *
+   * @throws UnsupportedOperationException
+   *           Spring事务必须使用数据源创建
+   */
   @Override
   public Transaction newTransaction(Connection conn) {
     throw new UnsupportedOperationException("New Spring transactions require a DataSource");
   }
 
+  /**
+   * 设置属性，当前版本不需要
+   *
+   * @param props
+   *          属性配置
+   */
   @Override
   public void setProperties(Properties props) {
     // not needed in this version

@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2022 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -109,6 +109,9 @@ public class MyBatisPagingItemReader<T> extends AbstractPagingItemReader<T> {
     notNull(queryId, "A queryId is required.");
   }
 
+  /**
+   * 读取分页数据 通过分页参数（_page、_pagesize、_skiprows）来查询指定页的数据 这些参数可以在Mapper的SQL语句中直接使用
+   */
   @Override
   protected void doReadPage() {
     if (sqlSessionTemplate == null) {

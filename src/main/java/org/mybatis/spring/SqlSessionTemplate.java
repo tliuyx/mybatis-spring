@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -74,19 +74,32 @@ import org.springframework.dao.support.PersistenceExceptionTranslator;
  */
 public class SqlSessionTemplate implements SqlSession, DisposableBean {
 
+  /**
+   * MyBatis的SqlSessionFactory，用于创建SqlSession 通过构造函数注入，是SqlSessionTemplate的核心依赖
+   */
   private final SqlSessionFactory sqlSessionFactory;
 
+  /**
+   * 执行器类型，决定SQL的执行方式 可选值：SIMPLE（简单执行器）、REUSE（重用预处理语句执行器）、BATCH（批处理执行器）
+   */
   private final ExecutorType executorType;
 
+  /**
+   * SqlSession代理对象，通过JDK动态代理创建 所有SqlSession接口方法的调用都会被代理拦截，实现事务管理和异常处理
+   */
   private final SqlSession sqlSessionProxy;
 
+  /**
+   * 持久化异常转换器，将MyBatis异常转换为Spring的DataAccessException体系 默认使用MyBatisExceptionTranslator实现
+   */
   private final PersistenceExceptionTranslator exceptionTranslator;
 
   /**
    * Constructs a Spring managed SqlSession with the {@code SqlSessionFactory} provided as an argument.
    *
    * @param sqlSessionFactory
-   *          a factory of SqlSession
+   *          a factory of SqlSession 构造一个由Spring管理的SqlSession，使用提供的SqlSessionFactory作为参数
+   *          使用SqlSessionFactory配置中定义的默认执行器类型
    */
   public SqlSessionTemplate(SqlSessionFactory sqlSessionFactory) {
     this(sqlSessionFactory, sqlSessionFactory.getConfiguration().getDefaultExecutorType());
@@ -99,7 +112,8 @@ public class SqlSessionTemplate implements SqlSession, DisposableBean {
    * @param sqlSessionFactory
    *          a factory of SqlSession
    * @param executorType
-   *          an executor type on session
+   *          an executor type on session 构造一个由Spring管理的SqlSession，使用提供的SqlSessionFactory和指定的ExecutorType
+   *          一旦SqlSessionTemplate构造完成，ExecutorType就不能再改变
    */
   public SqlSessionTemplate(SqlSessionFactory sqlSessionFactory, ExecutorType executorType) {
     this(sqlSessionFactory, executorType,
@@ -117,7 +131,8 @@ public class SqlSessionTemplate implements SqlSession, DisposableBean {
    * @param executorType
    *          an executor type on session
    * @param exceptionTranslator
-   *          a translator of exception
+   *          a translator of exception 使用给定的SqlSessionFactory、ExecutorType和ExceptionTranslator构造一个由Spring管理的SqlSession
+   *          通过JDK动态代理创建SqlSession代理对象，所有方法调用都会被SqlSessionInterceptor拦截 SqlSessionInterceptor负责处理事务同步、异常转换和资源管理
    */
   public SqlSessionTemplate(SqlSessionFactory sqlSessionFactory, ExecutorType executorType,
       PersistenceExceptionTranslator exceptionTranslator) {
@@ -128,6 +143,7 @@ public class SqlSessionTemplate implements SqlSession, DisposableBean {
     this.sqlSessionFactory = sqlSessionFactory;
     this.executorType = executorType;
     this.exceptionTranslator = exceptionTranslator;
+    // 创建SqlSession的动态代理对象，所有SqlSession接口方法调用都会被SqlSessionInterceptor处理
     this.sqlSessionProxy = (SqlSession) newProxyInstance(SqlSessionFactory.class.getClassLoader(),
         new Class[] { SqlSession.class }, new SqlSessionInterceptor());
   }
@@ -322,15 +338,19 @@ public class SqlSessionTemplate implements SqlSession, DisposableBean {
   /**
    * Proxy needed to route MyBatis method calls to the proper SqlSession got from Spring's Transaction Manager It also
    * unwraps exceptions thrown by {@code Method#invoke(Object, Object...)} to pass a {@code PersistenceException} to the
-   * {@code PersistenceExceptionTranslator}.
+   * {@code PersistenceExceptionTranslator}. SqlSession拦截器，负责处理SqlSession方法调用的各个方面： 1. 从Spring事务管理器获取正确的SqlSession 2.
+   * 执行实际的MyBatis操作 3. 处理事务提交/回滚 4. 进行异常转换 5. 确保资源正确释放
    */
   private class SqlSessionInterceptor implements InvocationHandler {
     @Override
     public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
+      // 从Spring事务管理器获取SqlSession，确保与当前事务同步
       var sqlSession = getSqlSession(SqlSessionTemplate.this.sqlSessionFactory, SqlSessionTemplate.this.executorType,
           SqlSessionTemplate.this.exceptionTranslator);
       try {
+        // 执行实际的MyBatis方法调用
         var result = method.invoke(sqlSession, args);
+        // 如果SqlSession不在Spring事务管理下，则自动提交
         if (!isSqlSessionTransactional(sqlSession, SqlSessionTemplate.this.sqlSessionFactory)) {
           // force commit even on non-dirty sessions because some databases require
           // a commit/rollback before calling close()
@@ -338,19 +358,24 @@ public class SqlSessionTemplate implements SqlSession, DisposableBean {
         }
         return result;
       } catch (Throwable t) {
+        // 解包异常，获取原始异常
         var unwrapped = unwrapThrowable(t);
+        // 如果是持久化异常且配置了异常转换器，则进行异常转换
         if (SqlSessionTemplate.this.exceptionTranslator != null && unwrapped instanceof PersistenceException) {
           // release the connection to avoid a deadlock if the translator is no loaded. See issue #22
           closeSqlSession(sqlSession, SqlSessionTemplate.this.sqlSessionFactory);
           sqlSession = null;
+          // 使用异常转换器将MyBatis异常转换为Spring的DataAccessException
           Throwable translated = SqlSessionTemplate.this.exceptionTranslator
               .translateExceptionIfPossible((PersistenceException) unwrapped);
           if (translated != null) {
             unwrapped = translated;
           }
         }
+        // 重新抛出异常
         throw unwrapped;
       } finally {
+        // 确保SqlSession正确关闭，释放资源
         if (sqlSession != null) {
           closeSqlSession(sqlSession, SqlSessionTemplate.this.sqlSessionFactory);
         }

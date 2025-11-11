@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -90,6 +90,14 @@ public class ClassPathMapperScanner extends ClassPathBeanDefinitionScanner {
   private String defaultScope;
   private List<TypeFilter> excludeFilters;
 
+  /**
+   * 构造函数
+   *
+   * @param registry
+   *          Bean定义注册器
+   * @param environment
+   *          环境对象
+   */
   public ClassPathMapperScanner(BeanDefinitionRegistry registry, Environment environment) {
     super(registry, false, environment);
     setIncludeAnnotationConfig(!AotDetector.useGeneratedArtifacts());
@@ -106,10 +114,22 @@ public class ClassPathMapperScanner extends ClassPathBeanDefinitionScanner {
     setPrintWarnLogIfNotFoundMappers(!NativeDetector.inNativeImage());
   }
 
+  /**
+   * 设置是否添加到配置中
+   *
+   * @param addToConfig
+   *          是否添加到配置中
+   */
   public void setAddToConfig(boolean addToConfig) {
     this.addToConfig = addToConfig;
   }
 
+  /**
+   * 设置注解类
+   *
+   * @param annotationClass
+   *          注解类
+   */
   public void setAnnotationClass(Class<? extends Annotation> annotationClass) {
     this.annotationClass = annotationClass;
   }
@@ -144,26 +164,62 @@ public class ClassPathMapperScanner extends ClassPathBeanDefinitionScanner {
     this.printWarnLogIfNotFoundMappers = printWarnLogIfNotFoundMappers;
   }
 
+  /**
+   * 设置标记接口
+   *
+   * @param markerInterface
+   *          标记接口
+   */
   public void setMarkerInterface(Class<?> markerInterface) {
     this.markerInterface = markerInterface;
   }
 
+  /**
+   * 设置排除过滤器
+   *
+   * @param excludeFilters
+   *          排除过滤器列表
+   */
   public void setExcludeFilters(List<TypeFilter> excludeFilters) {
     this.excludeFilters = excludeFilters;
   }
 
+  /**
+   * 设置SqlSessionFactory
+   *
+   * @param sqlSessionFactory
+   *          SqlSessionFactory实例
+   */
   public void setSqlSessionFactory(SqlSessionFactory sqlSessionFactory) {
     this.sqlSessionFactory = sqlSessionFactory;
   }
 
+  /**
+   * 设置SqlSessionTemplate
+   *
+   * @param sqlSessionTemplate
+   *          SqlSessionTemplate实例
+   */
   public void setSqlSessionTemplate(SqlSessionTemplate sqlSessionTemplate) {
     this.sqlSessionTemplate = sqlSessionTemplate;
   }
 
+  /**
+   * 设置SqlSessionTemplate Bean名称
+   *
+   * @param sqlSessionTemplateBeanName
+   *          SqlSessionTemplate Bean名称
+   */
   public void setSqlSessionTemplateBeanName(String sqlSessionTemplateBeanName) {
     this.sqlSessionTemplateBeanName = sqlSessionTemplateBeanName;
   }
 
+  /**
+   * 设置SqlSessionFactory Bean名称
+   *
+   * @param sqlSessionFactoryBeanName
+   *          SqlSessionFactory Bean名称
+   */
   public void setSqlSessionFactoryBeanName(String sqlSessionFactoryBeanName) {
     this.sqlSessionFactoryBeanName = sqlSessionFactoryBeanName;
   }
@@ -206,6 +262,8 @@ public class ClassPathMapperScanner extends ClassPathBeanDefinitionScanner {
   /**
    * Configures parent scanner to search for the right interfaces. It can search for all interfaces or just for those
    * that extends a markerInterface or/and those annotated with the annotationClass
+   * 该方法用于配置扫描器的包含和排除过滤器，决定哪些接口会被注册为Mapper 1. 如果指定了annotationClass，则只包含具有该注解的接口 2. 如果指定了markerInterface，则只包含继承该接口的接口 3.
+   * 默认情况下包含所有接口 4. 排除package-info.java文件 5. 添加用户自定义的排除过滤器
    */
   public void registerFilters() {
     var acceptAllInterfaces = true;
@@ -248,7 +306,13 @@ public class ClassPathMapperScanner extends ClassPathBeanDefinitionScanner {
 
   /**
    * Calls the parent search that will search and register all the candidates. Then the registered objects are post
-   * processed to set them as MapperFactoryBeans
+   * processed to set them as MapperFactoryBeans 执行扫描操作的核心方法 该方法首先调用父类的扫描方法找到候选的Bean定义，
+   * 然后对这些Bean定义进行后处理，将它们转换为MapperFactoryBean的定义
+   *
+   * @param basePackages
+   *          基础包名数组
+   *
+   * @return Bean定义持有者集合
    */
   @Override
   public Set<BeanDefinitionHolder> doScan(String... basePackages) {
@@ -266,6 +330,13 @@ public class ClassPathMapperScanner extends ClassPathBeanDefinitionScanner {
     return beanDefinitions;
   }
 
+  /**
+   * 处理Bean定义 该方法是ClassPathMapperScanner的关键实现，负责将扫描到的Mapper接口 转换为MapperFactoryBean的Bean定义 主要工作包括： 1.
+   * 将Bean类设置为MapperFactoryBean 2. 设置Mapper接口作为构造函数参数 3. 设置各种属性（如sqlSessionFactory、sqlSessionTemplate等） 4. 配置自动注入和懒加载等特性
+   *
+   * @param beanDefinitions
+   *          Bean定义持有者集合
+   */
   private void processBeanDefinitions(Set<BeanDefinitionHolder> beanDefinitions) {
     AbstractBeanDefinition definition;
     var registry = getRegistry();
@@ -354,11 +425,29 @@ public class ClassPathMapperScanner extends ClassPathBeanDefinitionScanner {
     }
   }
 
+  /**
+   * 判断是否为候选组件 只有独立的接口才会被认为是候选组件
+   *
+   * @param beanDefinition
+   *          注解Bean定义
+   *
+   * @return 如果是候选组件返回true，否则返回false
+   */
   @Override
   protected boolean isCandidateComponent(AnnotatedBeanDefinition beanDefinition) {
     return beanDefinition.getMetadata().isInterface() && beanDefinition.getMetadata().isIndependent();
   }
 
+  /**
+   * 检查候选组件
+   *
+   * @param beanName
+   *          Bean名称
+   * @param beanDefinition
+   *          Bean定义
+   *
+   * @return 如果是候选组件返回true，否则返回false
+   */
   @Override
   protected boolean checkCandidate(String beanName, BeanDefinition beanDefinition) {
     if (super.checkCandidate(beanName, beanDefinition)) {

@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -76,7 +76,10 @@ import org.springframework.util.ClassUtils;
  * <p>
  * Either {@code DataSourceTransactionManager} or {@code JtaTransactionManager} can be used for transaction demarcation
  * in combination with a {@code SqlSessionFactory}. JTA should be used for transactions which span multiple databases or
- * when container managed transactions (CMT) are being used.
+ * when container managed transactions (CMT) are being used. 【核心功能】： 1. 工厂Bean模式 - 控制SqlSessionFactory的创建和配置过程 2.
+ * Spring集成 - 将MyBatis配置无缝集成到Spring容器中 3. 资源管理 - 统一管理配置文件和数据源等资源 4. 生命周期管理 - 跟随Spring容器的生命周期进行初始化和销毁 【设计模式】： -
+ * FactoryBean模式：控制复杂对象的创建过程 - 模板方法模式：定义配置流程，子类可扩展 - 建造者模式：通过属性配置构建复杂的SqlSessionFactory 【使用场景】： -
+ * Spring应用中配置MyBatis的核心入口 - 需要统一管理MyBatis配置的场景 - 需要与Spring事务管理集成的场景
  *
  * @author Putthiphong Boonphong
  * @author Hunter Presnall
@@ -463,7 +466,7 @@ public class SqlSessionFactoryBean
    * @param scriptingLanguageDrivers
    *          scripting language drivers
    *
-   * @since 2.0.2
+   * @since 2.0.2 设置脚本语言驱动，用于支持不同的脚本语言（如Velocity、FreeMarker等）来编写动态SQL 这样可以让开发者使用更灵活的方式来生成SQL语句
    */
   public void setScriptingLanguageDrivers(LanguageDriver... scriptingLanguageDrivers) {
     this.scriptingLanguageDrivers = scriptingLanguageDrivers;
@@ -475,7 +478,7 @@ public class SqlSessionFactoryBean
    * @param defaultScriptingLanguageDriver
    *          A default scripting language driver class
    *
-   * @since 2.0.2
+   * @since 2.0.2 设置默认的脚本语言驱动类，当没有明确指定驱动时使用这个默认驱动 通常使用XMLLanguageDriver作为默认驱动来处理XML映射文件
    */
   public void setDefaultScriptingLanguageDriver(Class<? extends LanguageDriver> defaultScriptingLanguageDriver) {
     this.defaultScriptingLanguageDriver = defaultScriptingLanguageDriver;
@@ -494,7 +497,7 @@ public class SqlSessionFactoryBean
    *
    * @see #setMapperLocations(Resource...)
    *
-   * @since 3.0.2
+   * @since 3.0.2 追加MyBatis映射文件位置，而不是替换现有的映射文件位置 这个方法很实用，可以在已有的映射文件基础上动态添加新的映射文件 特别适合模块化开发，每个模块可以独立添加自己的映射文件
    */
   public void addMapperLocations(Resource... mapperLocations) {
     setMapperLocations(appendArrays(this.mapperLocations, mapperLocations, Resource[]::new));
@@ -506,7 +509,7 @@ public class SqlSessionFactoryBean
    * @param typeHandlers
    *          Type handler list
    *
-   * @since 3.0.2
+   * @since 3.0.2 追加类型处理器，用于处理Java类型和数据库类型之间的转换 比如自定义枚举类型、日期类型等的映射规则 这个方法允许在已有类型处理器基础上添加新的处理器
    */
   public void addTypeHandlers(TypeHandler<?>... typeHandlers) {
     setTypeHandlers(appendArrays(this.typeHandlers, typeHandlers, TypeHandler[]::new));
@@ -518,7 +521,7 @@ public class SqlSessionFactoryBean
    * @param scriptingLanguageDrivers
    *          scripting language drivers
    *
-   * @since 3.0.2
+   * @since 3.0.2 追加脚本语言驱动，而不是替换现有的驱动 这样可以在已有驱动基础上添加新的脚本语言支持 适用于需要支持多种脚本语言的复杂场景
    */
   public void addScriptingLanguageDrivers(LanguageDriver... scriptingLanguageDrivers) {
     setScriptingLanguageDrivers(
@@ -531,7 +534,7 @@ public class SqlSessionFactoryBean
    * @param plugins
    *          list of plugins
    *
-   * @since 3.0.2
+   * @since 3.0.2 追加MyBatis插件，而不是替换现有的插件 插件可以用来拦截SQL执行过程，实现分页、日志记录、性能监控等功能 这个方法支持动态添加插件，便于模块化配置
    */
   public void addPlugins(Interceptor... plugins) {
     setPlugins(appendArrays(this.plugins, plugins, Interceptor[]::new));
@@ -543,12 +546,15 @@ public class SqlSessionFactoryBean
    * @param typeAliases
    *          Type aliases list
    *
-   * @since 3.0.2
+   * @since 3.0.2 追加类型别名，而不是替换现有的别名 类型别名可以用简短的名称代替完整的类名，简化XML映射文件的编写 这个方法支持动态添加类型别名，便于模块化配置
    */
   public void addTypeAliases(Class<?>... typeAliases) {
     setTypeAliases(appendArrays(this.typeAliases, typeAliases, Class[]::new));
   }
 
+  /**
+   * 合并两个数组的工具方法，用于支持add*系列方法的实现 这个方法处理了null值的情况，确保数组合并的安全性 使用泛型支持任意类型的数组合并
+   */
   private <T> T[] appendArrays(T[] oldArrays, T[] newArrays, IntFunction<T[]> generator) {
     if (oldArrays == null) {
       return newArrays;
@@ -561,14 +567,20 @@ public class SqlSessionFactoryBean
     return newList.toArray(generator.apply(0));
   }
 
+  /**
+   * Spring Bean初始化后的回调方法，用于构建SqlSessionFactory 这个方法在所有属性设置完成后被调用，确保必要的依赖已经注入 执行参数验证并创建最终的SqlSessionFactory实例
+   */
   @Override
   public void afterPropertiesSet() throws Exception {
+    // 【参数验证】确保必需的依赖已经注入
     notNull(dataSource, "Property 'dataSource' is required");
     notNull(sqlSessionFactoryBuilder, "Property 'sqlSessionFactoryBuilder' is required");
     // TODO Review this statement as it seems off!
+    // 【配置互斥验证】configuration和configLocation不能同时指定
     state((configuration == null && configLocation == null) || !(configuration != null && configLocation != null),
         "Property 'configuration' and 'configLocation' can not specified with together");
 
+    // 【核心构建】调用构建方法创建SqlSessionFactory
     this.sqlSessionFactory = buildSqlSessionFactory();
   }
 
@@ -577,7 +589,8 @@ public class SqlSessionFactoryBean
    * <p>
    * The default implementation uses the standard MyBatis {@code XMLConfigBuilder} API to build a
    * {@code SqlSessionFactory} instance based on a Reader. Since 1.3.0, it can be specified a {@link Configuration}
-   * instance directly(without config file).
+   * instance directly(without config file). 构建SqlSessionFactory实例的核心方法，整合所有配置信息 这是整个Bean最关键的方法，负责创建MyBatis的核心工厂对象
+   * 支持两种配置方式：XML配置文件和Java Configuration对象
    *
    * @return SqlSessionFactory
    *
@@ -586,36 +599,52 @@ public class SqlSessionFactoryBean
    */
   protected SqlSessionFactory buildSqlSessionFactory() throws Exception {
 
+    // 确定最终使用的Configuration对象
+    // 优先使用直接设置的Configuration，否则从XML配置文件中解析
     final Configuration targetConfiguration;
 
     XMLConfigBuilder xmlConfigBuilder = null;
+    // 处理Configuration的三种情况：
+    // 1. 直接设置了Configuration对象
+    // 2. 指定了XML配置文件位置
+    // 3. 都没有指定，使用默认Configuration
     if (this.configuration != null) {
       targetConfiguration = this.configuration;
+      // 合并配置属性到Configuration中
       if (targetConfiguration.getVariables() == null) {
         targetConfiguration.setVariables(this.configurationProperties);
       } else if (this.configurationProperties != null) {
         targetConfiguration.getVariables().putAll(this.configurationProperties);
       }
     } else if (this.configLocation != null) {
+      // 从XML配置文件解析Configuration
       xmlConfigBuilder = new XMLConfigBuilder(this.configLocation.getInputStream(), null, this.configurationProperties);
       targetConfiguration = xmlConfigBuilder.getConfiguration();
     } else {
+      // 使用默认Configuration
       LOGGER.debug(
           () -> "Property 'configuration' or 'configLocation' not specified, using default MyBatis Configuration");
       targetConfiguration = new Configuration();
       Optional.ofNullable(this.configurationProperties).ifPresent(targetConfiguration::setVariables);
     }
 
+    // 【第二步】设置可选的工厂对象
+    // 这些对象用于MyBatis的对象创建和包装过程
     Optional.ofNullable(this.objectFactory).ifPresent(targetConfiguration::setObjectFactory);
     Optional.ofNullable(this.objectWrapperFactory).ifPresent(targetConfiguration::setObjectWrapperFactory);
     Optional.ofNullable(this.vfs).ifPresent(targetConfiguration::setVfsImpl);
 
+    // 【第三步】扫描指定包下的类并注册为类型别名
+    // 自动扫描包中的所有类（排除匿名类、接口、成员类）并注册别名
+    // 这样可以在XML映射文件中使用简短的类名而不是完整限定名
     if (hasLength(this.typeAliasesPackage)) {
       scanClasses(this.typeAliasesPackage, this.typeAliasesSuperType).stream()
           .filter(clazz -> !clazz.isAnonymousClass()).filter(clazz -> !clazz.isInterface())
           .filter(clazz -> !clazz.isMemberClass()).forEach(targetConfiguration.getTypeAliasRegistry()::registerAlias);
     }
 
+    // 【第四步】注册显式指定的类型别名
+    // 这些是通过setTypeAliases或addTypeAliases方法设置的类
     if (!isEmpty(this.typeAliases)) {
       Stream.of(this.typeAliases).forEach(typeAlias -> {
         targetConfiguration.getTypeAliasRegistry().registerAlias(typeAlias);
@@ -623,6 +652,9 @@ public class SqlSessionFactoryBean
       });
     }
 
+    // 【第五步】注册MyBatis插件（拦截器）
+    // 插件可以拦截SQL执行的各个阶段，实现分页、日志、监控等功能
+    // 这是MyBatis扩展机制的核心，允许用户自定义SQL执行行为
     if (!isEmpty(this.plugins)) {
       Stream.of(this.plugins).forEach(plugin -> {
         targetConfiguration.addInterceptor(plugin);
@@ -630,12 +662,17 @@ public class SqlSessionFactoryBean
       });
     }
 
+    // 【第六步】扫描指定包下的类型处理器并自动注册
+    // 类型处理器负责Java类型和数据库类型的转换
+    // 这是MyBatis类型系统的核心组件，处理复杂类型映射
     if (hasLength(this.typeHandlersPackage)) {
       scanClasses(this.typeHandlersPackage, TypeHandler.class).stream().filter(clazz -> !clazz.isAnonymousClass())
           .filter(clazz -> !clazz.isInterface()).filter(clazz -> !Modifier.isAbstract(clazz.getModifiers()))
           .forEach(targetConfiguration.getTypeHandlerRegistry()::register);
     }
 
+    // 【第七步】注册显式指定的类型处理器
+    // 这些是通过setTypeHandlers或addTypeHandlers方法设置的处理器
     if (!isEmpty(this.typeHandlers)) {
       Stream.of(this.typeHandlers).forEach(typeHandler -> {
         targetConfiguration.getTypeHandlerRegistry().register(typeHandler);
@@ -643,18 +680,27 @@ public class SqlSessionFactoryBean
       });
     }
 
+    // 【第八步】设置默认的枚举类型处理器
+    // 统一处理枚举类型与数据库类型的映射
     targetConfiguration.setDefaultEnumTypeHandler(defaultEnumTypeHandler);
 
+    // 【第九步】注册脚本语言驱动
+    // 脚本语言驱动支持使用不同的脚本语言编写动态SQL
+    // 扩展MyBatis的动态SQL能力，支持Velocity、FreeMarker等模板引擎
     if (!isEmpty(this.scriptingLanguageDrivers)) {
       Stream.of(this.scriptingLanguageDrivers).forEach(languageDriver -> {
         targetConfiguration.getLanguageRegistry().register(languageDriver);
         LOGGER.debug(() -> "Registered scripting language driver: '" + languageDriver + "'");
       });
     }
+    // 设置默认的脚本语言驱动
     Optional.ofNullable(this.defaultScriptingLanguageDriver)
         .ifPresent(targetConfiguration::setDefaultScriptingLanguage);
 
-    if (this.databaseIdProvider != null) {// fix #64 set databaseId before parse mapper xmls
+    // 【第十步】设置数据库ID，用于支持多数据库环境
+    // 必须在解析映射文件之前设置数据库ID（修复issue #64）
+    // 数据库ID用于在多数据库环境下选择合适的SQL语句
+    if (this.databaseIdProvider != null) {
       try {
         targetConfiguration.setDatabaseId(this.databaseIdProvider.getDatabaseId(this.dataSource));
       } catch (SQLException e) {
@@ -662,8 +708,13 @@ public class SqlSessionFactoryBean
       }
     }
 
+    // 【第十一步】添加全局缓存配置
+    // 缓存是MyBatis二级缓存的核心配置
     Optional.ofNullable(this.cache).ifPresent(targetConfiguration::addCache);
 
+    // 【第十二步】解析XML配置文件（如果存在）
+    // 这一步会应用XML文件中的所有配置设置
+    // 注意：XML配置会覆盖之前通过Java API设置的配置
     if (xmlConfigBuilder != null) {
       try {
         xmlConfigBuilder.parse();
@@ -675,10 +726,16 @@ public class SqlSessionFactoryBean
       }
     }
 
+    // 【第十三步】设置MyBatis的运行环境
+    // 包括环境ID、事务工厂和数据源
+    // 如果没有指定事务工厂，使用Spring管理的事务工厂（关键集成点）
     targetConfiguration.setEnvironment(new Environment(this.environment,
         this.transactionFactory == null ? new SpringManagedTransactionFactory() : this.transactionFactory,
         this.dataSource));
 
+    // 【第十四步】解析并加载所有映射文件
+    // 映射文件包含SQL语句和结果映射定义
+    // 这是MyBatis核心功能的基础，定义了SQL执行逻辑
     if (this.mapperLocations != null) {
       if (this.mapperLocations.length == 0) {
         LOGGER.warn(() -> "Property 'mapperLocations' was specified but matching resources are not found.");
@@ -688,6 +745,12 @@ public class SqlSessionFactoryBean
             continue;
           }
           try {
+            // 【映射文件解析】创建XML映射构建器并解析映射文件
+            // XMLMapperBuilder负责解析Mapper XML文件，包括：
+            // - SQL语句定义（select、insert、update、delete）
+            // - 结果映射（resultMap）
+            // - 参数映射（parameterMap）
+            // - 缓存配置
             var xmlMapperBuilder = new XMLMapperBuilder(mapperLocation.getInputStream(), targetConfiguration,
                 mapperLocation.toString(), targetConfiguration.getSqlFragments());
             xmlMapperBuilder.parse();
@@ -703,11 +766,14 @@ public class SqlSessionFactoryBean
       LOGGER.debug(() -> "Property 'mapperLocations' was not specified.");
     }
 
+    // 使用SqlSessionFactoryBuilder构建最终的SqlSessionFactory实例
+    // 这是整个构建过程的最后一步，创建出可用的SqlSessionFactory
     return this.sqlSessionFactoryBuilder.build(targetConfiguration);
   }
 
   @Override
   public SqlSessionFactory getObject() throws Exception {
+    // 延迟初始化：如果SqlSessionFactory还未创建，则触发创建过程
     if (this.sqlSessionFactory == null) {
       afterPropertiesSet();
     }
@@ -717,37 +783,63 @@ public class SqlSessionFactoryBean
 
   @Override
   public Class<? extends SqlSessionFactory> getObjectType() {
+    // 返回工厂对象的类型，如果还未创建则返回接口类型
     return this.sqlSessionFactory == null ? SqlSessionFactory.class : this.sqlSessionFactory.getClass();
   }
 
   @Override
   public boolean isSingleton() {
+    // SqlSessionFactoryBean创建的是单例对象
     return true;
   }
 
   @Override
   public void onApplicationEvent(ContextRefreshedEvent event) {
+    // Spring容器刷新事件处理
+    // 如果启用快速失败模式，在容器刷新时检查所有映射语句是否完整
     if (failFast) {
       // fail-fast -> check all statements are completed
+      // 通过访问所有映射语句名称来触发解析和验证过程
       this.sqlSessionFactory.getConfiguration().getMappedStatementNames();
     }
   }
 
+  /**
+   * 扫描指定包路径下的类文件 用于自动发现类型别名和类型处理器
+   *
+   * @param packagePatterns
+   *          包路径模式，支持通配符和多路径
+   * @param assignableType
+   *          可选的类型过滤器，只返回该类型的子类或实现类
+   *
+   * @return 找到的类集合
+   *
+   * @throws IOException
+   *           当读取类文件失败时抛出
+   */
   private Set<Class<?>> scanClasses(String packagePatterns, Class<?> assignableType) throws IOException {
     Set<Class<?>> classes = new HashSet<>();
+    // 解析包路径模式，支持多个路径（用逗号或分号分隔）
     var packagePatternArray = tokenizeToStringArray(packagePatterns,
         ConfigurableApplicationContext.CONFIG_LOCATION_DELIMITERS);
+
     for (String packagePattern : packagePatternArray) {
+      // 使用Spring的资源解析器查找所有.class文件
       var resources = RESOURCE_PATTERN_RESOLVER.getResources(ResourcePatternResolver.CLASSPATH_ALL_URL_PREFIX
           + ClassUtils.convertClassNameToResourcePath(packagePattern) + "/**/*.class");
+
       for (Resource resource : resources) {
         try {
+          // 读取类的元数据信息
           var classMetadata = METADATA_READER_FACTORY.getMetadataReader(resource).getClassMetadata();
           Class<?> clazz = Resources.classForName(classMetadata.getClassName());
+
+          // 如果指定了类型过滤器，则只返回符合条件的类
           if (assignableType == null || assignableType.isAssignableFrom(clazz)) {
             classes.add(clazz);
           }
         } catch (Throwable e) {
+          // 记录加载失败的警告，但不中断扫描过程
           LOGGER.warn(() -> "Cannot load the '" + resource + "'. Cause by " + e.toString());
         }
       }

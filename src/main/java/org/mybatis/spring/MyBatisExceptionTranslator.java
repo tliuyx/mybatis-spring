@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -40,8 +40,19 @@ import org.springframework.transaction.TransactionException;
  */
 public class MyBatisExceptionTranslator implements PersistenceExceptionTranslator {
 
+  /**
+   * SQLExceptionTranslator的供应器，用于延迟初始化
+   */
   private final Supplier<SQLExceptionTranslator> exceptionTranslatorSupplier;
+
+  /**
+   * SQLExceptionTranslator实例，用于将SQLException转换为Spring的DataAccessException
+   */
   private SQLExceptionTranslator exceptionTranslator;
+
+  /**
+   * 可重入锁，用于确保异常转换器的线程安全初始化
+   */
   private ReentrantLock lock = new ReentrantLock();
 
   /**
@@ -51,7 +62,7 @@ public class MyBatisExceptionTranslator implements PersistenceExceptionTranslato
    *          DataSource to use to find metadata and establish which error codes are usable.
    * @param exceptionTranslatorLazyInit
    *          if true, the translator instantiates internal stuff only the first time will have the need to translate
-   *          exceptions.
+   *          exceptions. 使用SQLErrorCodeSQLExceptionTranslator创建一个新的PersistenceExceptionTranslator实例 可以选择是否延迟初始化异常转换器
    */
   public MyBatisExceptionTranslator(DataSource dataSource, boolean exceptionTranslatorLazyInit) {
     this(() -> new SQLErrorCodeSQLExceptionTranslator(dataSource), exceptionTranslatorLazyInit);
@@ -66,53 +77,74 @@ public class MyBatisExceptionTranslator implements PersistenceExceptionTranslato
    *          if true, the translator instantiates internal stuff only the first time will have the need to translate
    *          exceptions.
    *
-   * @since 2.0.3
+   * @since 2.0.3 使用指定的SQLExceptionTranslator创建一个新的PersistenceExceptionTranslator实例 可以选择是否延迟初始化异常转换器
    */
   public MyBatisExceptionTranslator(Supplier<SQLExceptionTranslator> exceptionTranslatorSupplier,
       boolean exceptionTranslatorLazyInit) {
     this.exceptionTranslatorSupplier = exceptionTranslatorSupplier;
+    // 如果不启用延迟初始化，则立即初始化异常转换器
     if (!exceptionTranslatorLazyInit) {
       this.initExceptionTranslator();
     }
   }
 
+  /**
+   * 如果可能，将异常转换为Spring的DataAccessException
+   *
+   * @param e
+   *          要转换的运行时异常
+   *
+   * @return 转换后的DataAccessException，如果无法转换则返回null
+   */
   @Override
   public DataAccessException translateExceptionIfPossible(RuntimeException e) {
+    // 只处理PersistenceException类型的异常
     if (e instanceof PersistenceException) {
       // Batch exceptions come inside another PersistenceException
       // recursion has a risk of infinite loop so better make another if
       var msg = e.getMessage();
+      // 处理嵌套的PersistenceException
       if (e.getCause() instanceof PersistenceException) {
         e = (PersistenceException) e.getCause();
         if (msg == null) {
           msg = e.getMessage();
         }
       }
+      // 如果是SQLException，则使用SQLExceptionTranslator进行转换
       if (e.getCause() instanceof SQLException) {
+        // 初始化异常转换器（如果尚未初始化）
         this.initExceptionTranslator();
         var task = e.getMessage() + "\n";
         var se = (SQLException) e.getCause();
+        // 使用SQLExceptionTranslator进行转换
         var dae = this.exceptionTranslator.translate(task, null, se);
+        // 如果转换成功则返回转换后的异常，否则返回未分类的SQL异常
         return dae != null ? dae : new UncategorizedSQLException(task, null, se);
       }
+      // 如果是TransactionException，则直接抛出
       if (e.getCause() instanceof TransactionException) {
         throw (TransactionException) e.getCause();
       }
+      // 其他情况返回MyBatis系统异常
       return new MyBatisSystemException(msg, e);
     }
+    // 非PersistenceException类型的异常不处理
     return null;
   }
 
   /**
-   * Initializes the internal translator reference.
+   * Initializes the internal translator reference. 初始化内部的异常转换器引用 使用可重入锁确保线程安全，避免重复初始化
    */
   private void initExceptionTranslator() {
+    // 获取锁
     lock.lock();
     try {
+      // 双重检查确保只初始化一次
       if (this.exceptionTranslator == null) {
         this.exceptionTranslator = exceptionTranslatorSupplier.get();
       }
     } finally {
+      // 释放锁
       lock.unlock();
     }
   }

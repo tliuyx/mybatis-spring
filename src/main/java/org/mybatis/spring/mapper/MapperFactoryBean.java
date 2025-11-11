@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -52,8 +52,14 @@ import org.springframework.beans.factory.FactoryBean;
  */
 public class MapperFactoryBean<T> extends SqlSessionDaoSupport implements FactoryBean<T> {
 
+  /**
+   * Mapper接口类型
+   */
   private Class<T> mapperInterface;
 
+  /**
+   * 是否将Mapper添加到MyBatis配置中 如果为false，Mapper必须已经在mybatis-config.xml中配置 默认值为true
+   */
   private boolean addToConfig = true;
 
   public MapperFactoryBean() {
@@ -64,6 +70,10 @@ public class MapperFactoryBean<T> extends SqlSessionDaoSupport implements Factor
     this.mapperInterface = mapperInterface;
   }
 
+  /**
+   * 检查DAO配置，在Bean初始化时调用 主要工作是确保Mapper接口已注册到MyBatis配置中 该方法是MapperFactoryBean初始化过程中的关键步骤，确保： 1. mapperInterface属性不为null
+   * 2. 如果addToConfig为true且Mapper接口尚未注册到MyBatis配置中，则将其添加
+   */
   @Override
   protected void checkDaoConfig() {
     super.checkDaoConfig();
@@ -71,6 +81,7 @@ public class MapperFactoryBean<T> extends SqlSessionDaoSupport implements Factor
     notNull(this.mapperInterface, "Property 'mapperInterface' is required");
 
     var configuration = getSqlSession().getConfiguration();
+    // 如果需要添加到配置中且当前配置中还没有该Mapper接口，则添加
     if (this.addToConfig && !configuration.hasMapper(this.mapperInterface)) {
       try {
         configuration.addMapper(this.mapperInterface);
@@ -83,16 +94,35 @@ public class MapperFactoryBean<T> extends SqlSessionDaoSupport implements Factor
     }
   }
 
+  /**
+   * 获取Mapper接口的代理实例 通过SqlSession的getMapper方法创建Mapper接口的动态代理对象 这是FactoryBean接口的核心方法，Spring容器通过此方法获取实际的Bean实例
+   * MyBatis会为每个Mapper接口创建一个动态代理对象，该代理对象能够执行SQL语句
+   *
+   * @return Mapper接口的代理实例
+   *
+   * @throws Exception
+   *           如果创建过程中发生错误
+   */
   @Override
   public T getObject() throws Exception {
     return getSqlSession().getMapper(this.mapperInterface);
   }
 
+  /**
+   * 获取Bean的类型
+   *
+   * @return Mapper接口类型
+   */
   @Override
   public Class<T> getObjectType() {
     return this.mapperInterface;
   }
 
+  /**
+   * 判断Bean是否为单例
+   *
+   * @return true，表示MapperFactoryBean创建的Bean是单例的
+   */
   @Override
   public boolean isSingleton() {
     return true;

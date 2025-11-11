@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,6 +38,9 @@ import org.springframework.dao.support.DaoSupport;
  */
 public abstract class SqlSessionDaoSupport extends DaoSupport {
 
+  /**
+   * SqlSessionTemplate实例，用于执行SQL操作 可以通过setSqlSessionFactory或setSqlSessionTemplate方法进行设置
+   */
   private SqlSessionTemplate sqlSessionTemplate;
 
   /**
@@ -45,7 +48,8 @@ public abstract class SqlSessionDaoSupport extends DaoSupport {
    * SqlSessionFactory.
    *
    * @param sqlSessionFactory
-   *          a factory of SqlSession
+   *          a factory of SqlSession 设置MyBatis SqlSessionFactory，用于创建SqlSessionTemplate
+   *          如果当前没有SqlSessionTemplate或者传入的SqlSessionFactory与当前的不同，则创建新的SqlSessionTemplate
    */
   public void setSqlSessionFactory(SqlSessionFactory sqlSessionFactory) {
     if (this.sqlSessionTemplate == null || sqlSessionFactory != this.sqlSessionTemplate.getSqlSessionFactory()) {
@@ -65,7 +69,8 @@ public abstract class SqlSessionDaoSupport extends DaoSupport {
    *
    * @return the new SqlSessionTemplate instance
    *
-   * @see #setSqlSessionFactory
+   * @see #setSqlSessionFactory 为给定的SqlSessionFactory创建SqlSessionTemplate实例
+   *      子类可以重写此方法以提供具有不同配置的SqlSessionTemplate实例或自定义的SqlSessionTemplate子类
    */
   @SuppressWarnings("WeakerAccess")
   protected SqlSessionTemplate createSqlSessionTemplate(SqlSessionFactory sqlSessionFactory) {
@@ -97,7 +102,8 @@ public abstract class SqlSessionDaoSupport extends DaoSupport {
    * Users should use this method to get a SqlSession to call its statement methods This is SqlSession is managed by
    * spring. Users should not commit/rollback/close it because it will be automatically done.
    *
-   * @return Spring managed thread safe SqlSession
+   * @return Spring managed thread safe SqlSession 获取由Spring管理的线程安全的SqlSession 用户应该使用此方法获取SqlSession来调用其语句方法
+   *         此SqlSession由Spring管理，用户不应手动commit/rollback/close，因为这些操作会自动完成
    */
   public SqlSession getSqlSession() {
     return this.sqlSessionTemplate;

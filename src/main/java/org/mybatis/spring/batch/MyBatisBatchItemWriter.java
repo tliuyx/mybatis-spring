@@ -1,5 +1,5 @@
 /*
- * Copyright 2010-2024 the original author or authors.
+ * Copyright 2010-2025 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -130,6 +130,15 @@ public class MyBatisBatchItemWriter<T> implements ItemWriter<T>, InitializingBea
     notNull(itemToParameterConverter, "A itemToParameterConverter is required.");
   }
 
+  /**
+   * 批量写入数据项
+   *
+   * @param items
+   *          要写入的数据项集合
+   *
+   * @throws Exception
+   *           写入过程中可能抛出的异常
+   */
   @Override
   public void write(final Chunk<? extends T> items) {
 
@@ -161,6 +170,12 @@ public class MyBatisBatchItemWriter<T> implements ItemWriter<T>, InitializingBea
     }
   }
 
+  /**
+   * 简单的参数转换器，直接返回原始对象
+   *
+   * @param <T>
+   *          泛型参数类型
+   */
   private static class PassThroughConverter<T> implements Converter<T, T> {
 
     @Override
